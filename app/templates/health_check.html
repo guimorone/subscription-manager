@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Health Check{% endblock %}
+
+{% block content %}
+<div class="min-h-screen py-8 px-4">
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-company-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-6 mb-6">
+            <h1 class="text-xl font-semibold text-company-grey dark:text-gray-100 mb-6">System Health Status</h1>
+            <div class="mb-6">
+                {% if is_healthy %}
+                <div class="flex items-center gap-3 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 text-company-success dark:text-company-light-success">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                    </svg>
+                    <h2 class="text-2xl font-semibold text-company-success dark:text-company-light-success">All systems operational</h2>
+                </div>
+                {% else %}
+                <div class="flex items-center gap-3 mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-8 h-8 text-red-500 dark:text-red-400">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+                    </svg>
+                    <h2 class="text-2xl font-semibold text-red-600 dark:text-red-400">Service Unavailable</h2>
+                </div>
+                {% endif %}
+                <p class="text-sm text-gray-600 dark:text-gray-400">Status Code: {{ status.value }} ({{ status.name }})</p>
+            </div>
+            {% if plugins %}
+            <div class="space-y-4">
+                <h2 class="text-lg font-semibold text-company-grey dark:text-gray-100 mb-4">Health Check Components</h2>
+                {% for plugin in plugins %}
+                <div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-200 dark:border-gray-600 p-4">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <p class="text-base font-medium text-company-grey dark:text-gray-100 mb-1">{{ plugin.title|default:plugin.identifier|truncatewords:10 }}</p>
+                            {% if plugin.pretty_status %}
+                            <p class="text-sm text-gray-600 dark:text-gray-400">{{ plugin.pretty_status }}</p>
+                            {% elif plugin.status %}
+                            <p class="text-sm text-gray-600 dark:text-gray-400">Status: OK</p>
+                            {% endif %}
+                            {% if plugin.time_taken_display %}
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Timing: {{ plugin.time_taken_display }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="ml-4">
+                            {% if plugin.status %}
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-green-100 text-company-dark-success dark:bg-green-900/30 dark:text-company-light-success">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                                Healthy
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                                Unhealthy
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-gray-600 dark:text-gray-400">No health check plugins configured.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

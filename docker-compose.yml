@@ -1,0 +1,104 @@
+x-app-common: &app-common
+  restart: unless-stopped
+  env_file: app/.env
+
+x-app-image: &app-image
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment:
+    - DATABASE__HOST=postgres_db
+    - CACHE__HOST=valkey
+  depends_on:
+    postgres_db:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+
+services:
+  postgres_db:
+    container_name: subscription-manager-postgres
+    image: postgres:18-alpine
+    command: -c max_locks_per_transaction=512
+    ports:
+      - ${DATABASE__PORT:-5432}:5432
+    environment:
+      POSTGRES_DB: ${DATABASE__NAME:-subscription_manager_development}
+      POSTGRES_USER: ${DATABASE__USER:-admin}
+      POSTGRES_PASSWORD: ${DATABASE__PASSWORD:-admin}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      retries: 5
+    <<: *app-common
+
+  valkey:
+    container_name: subscription-manager-valkey
+    image: valkey/valkey:9-alpine
+    command: valkey-server --save 60 1 --appendonly no
+    ports:
+      - ${CACHE__PORT:-6379}:6379
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 5
+    <<: *app-common
+
+  app:
+    container_name: subscription-manager-app
+    ports:
+      - 8000:8000
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen(''http://127.0.0.1:8000/health/'', timeout=5).status == 200 else 1)"',
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    <<: [*app-common, *app-image]
+
+  celery_worker:
+    container_name: subscription-manager-celery-worker
+    entrypoint: ['celery', '-A', 'backend', 'worker', '--loglevel=INFO']
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      test: ['CMD-SHELL', 'celery -A backend inspect ping -d celery@$$HOSTNAME']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    <<: [*app-common, *app-image]
+
+  celery_beat:
+    container_name: subscription-manager-celery-beat
+    entrypoint:
+      [
+        'celery',
+        '-A',
+        'backend',
+        'beat',
+        '--loglevel=INFO',
+        '--scheduler',
+        'django_celery_beat.schedulers:DatabaseScheduler',
+      ]
+    depends_on:
+      app:
+        condition: service_started
+    healthcheck:
+      disable: true
+    <<: [*app-common, *app-image]
+
+volumes:
+  db-data:
+    driver: local
+  valkey-data:
+    driver: local

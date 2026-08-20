@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center px-4">
+    <div class="max-w-md w-full">
+        <div class="bg-company-white dark:bg-gray-800 rounded-lg shadow-md border border-gray-200 dark:border-gray-700 p-8">
+            <div class="text-center">
+                <div class="mb-6 flex justify-center text-company-primary dark:text-company-light-primary">
+                    {% block icon_svg %}{% endblock %}
+                </div>
+                <p class="text-6xl font-bold text-company-primary dark:text-company-light-primary mb-4">{% block error_code %}{% endblock %}</p>
+                <h1 class="text-2xl font-semibold text-company-grey dark:text-gray-100 mb-2">{% block error_title %}{% endblock %}</h1>
+                <p class="text-gray-600 dark:text-gray-400 mb-8">{% block error_message %}{% endblock %}</p>
+                <a href="{% url 'admin:index' %}" class="inline-flex items-center px-4 py-2 rounded-md font-medium bg-company-primary text-company-white hover:bg-company-dark-primary dark:bg-company-primary dark:hover:bg-company-dark-primary focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-company-primary dark:focus:ring-offset-company-grey">Go to Admin Panel</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

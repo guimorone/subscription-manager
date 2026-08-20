@@ -1,0 +1,41 @@
+fail_fast: false
+
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.12.5
+    hooks:
+      - id: uv-lock
+        files: ^app/pyproject.toml
+        args: [--project, app]
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+      - id: check-merge-conflict
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.3
+    hooks:
+      - id: ruff-check
+        args: [--fix, app]
+        files: ^app/
+      - id: ruff-format
+        args: [app]
+        files: ^app/
+  - repo: https://github.com/abravalheri/validate-pyproject
+    rev: '0.26'
+    hooks:
+      - id: validate-pyproject
+        files: ^app/pyproject.toml$
+        additional_dependencies:
+          - .[all]
+  - repo: local
+    hooks:
+      - id: ty-check
+        name: ty
+        entry: uv run --project app --no-sync ty check --project app
+        language: system
+        types: [python]
+        pass_filenames: false

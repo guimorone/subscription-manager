@@ -1,0 +1,69 @@
+{% extends "admin/base.html" %}
+
+{% load i18n unfold %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block branding %}
+	{% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+	<div id="dashboard" class="flex flex-col gap-8">
+		<div class="grid grid-cols-1 gap-4 lg:grid-cols-4 sm:grid-cols-2">
+			{% component "unfold/components/card.html" with icon="group" %}
+				<span class="block font-semibold text-font-important-light text-sm dark:text-font-important-dark">{% trans "Users" %}</span>
+				<span class="block font-bold mt-2 text-3xl text-font-important-light dark:text-font-important-dark">{{ users_total }}</span>
+				<span class="block mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">{{ users_active }} {% trans "active" %} &middot; +{{ users_new }} {% blocktrans %}in {{ trend_days }}d{% endblocktrans %}</span>
+			{% endcomponent %}
+
+			{% component "unfold/components/card.html" with icon="subscriptions" %}
+				<span class="block font-semibold text-font-important-light text-sm dark:text-font-important-dark">{% trans "Subscriptions" %}</span>
+				<span class="block font-bold mt-2 text-3xl text-font-important-light dark:text-font-important-dark">{{ subscriptions_total }}</span>
+				<span class="block mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">+{{ subscriptions_new }} {% blocktrans %}in {{ trend_days }}d{% endblocktrans %}</span>
+			{% endcomponent %}
+
+			{% component "unfold/components/card.html" with icon="check_circle" %}
+				<span class="block font-semibold text-font-important-light text-sm dark:text-font-important-dark">{% trans "Active" %}</span>
+				<span class="block font-bold mt-2 text-3xl text-font-important-light dark:text-font-important-dark">{{ subscriptions_active }}</span>
+				<span class="block mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">{{ subscriptions_trialing }} {% trans "trialing" %}</span>
+			{% endcomponent %}
+
+			{% component "unfold/components/card.html" with icon="redeem" %}
+				<span class="block font-semibold text-font-important-light text-sm dark:text-font-important-dark">{% trans "Coupon Redemptions" %}</span>
+				<span class="block font-bold mt-2 text-3xl text-font-important-light dark:text-font-important-dark">{{ coupon_redemptions_recent }}</span>
+				<span class="block mt-1 text-font-subtle-light text-sm dark:text-font-subtle-dark">{% blocktrans %}last {{ trend_days }} days{% endblocktrans %}</span>
+			{% endcomponent %}
+		</div>
+
+		{% component "unfold/components/card.html" with title=_("New subscriptions") %}
+			{% include "unfold/components/chart/line.html" with data=trend_chart height="80" %}
+		{% endcomponent %}
+
+		<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+			{% component "unfold/components/card.html" with title=_("By partner") %}
+				<div class="flex flex-col gap-2">
+					{% for row in subscriptions_by_partner %}
+						<div class="flex flex-row items-center justify-between">
+							<span class="text-font-default-light text-sm dark:text-font-default-dark">{{ row.label }}</span>
+							<span class="font-semibold text-font-important-light text-sm dark:text-font-important-dark">{{ row.total }}</span>
+						</div>
+					{% empty %}
+						<span class="text-font-subtle-light text-sm dark:text-font-subtle-dark">{% trans "No subscriptions yet." %}</span>
+					{% endfor %}
+				</div>
+			{% endcomponent %}
+
+			{% component "unfold/components/card.html" with title=_("By status") %}
+				<div class="flex flex-col gap-2">
+					{% for row in subscriptions_by_status %}
+						<div class="flex flex-row items-center justify-between">
+							<span class="text-font-default-light text-sm dark:text-font-default-dark">{{ row.label }}</span>
+							<span class="font-semibold text-font-important-light text-sm dark:text-font-important-dark">{{ row.total }}</span>
+						</div>
+					{% endfor %}
+				</div>
+			{% endcomponent %}
+		</div>
+	</div>
+{% endblock %}
