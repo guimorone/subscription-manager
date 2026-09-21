@@ -2,7 +2,7 @@ from collections.abc import Callable
 from http import HTTPMethod
 from typing import TypedDict
 
-import httpx
+import httpx2
 import structlog
 from pydantic import BaseModel
 
@@ -41,7 +41,7 @@ def _fetch_viacep_data(zip_code: str, timeout: int = 30) -> ViaCEPResponse | Non
 
     cep = digits.zfill(CEP_DIGITS)
 
-    def _validate_response(response: httpx.Response) -> None:
+    def _validate_response(response: httpx2.Response) -> None:
         if response.json().get("erro"):
             raise ResponseValidatorException(f"Address Not Found for {zip_code=}")
 

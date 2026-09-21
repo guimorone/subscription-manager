@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: app/uv.lock
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Restore the pre-commit cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Create the environment file
+        uses: SpicyPizza/create-envfile@v2
+        with:
+          directory: app
+          file_name: .env
+          envkey_ENVIRONMENT: local
+          envkey_DJANGO__SECRET_KEY: ci-only-not-a-real-secret-key-value-0001
+          envkey_DJANGO__DEBUG: false
+          envkey_DJANGO__ALLOWED_HOSTS__0: http://127.0.0.1:8000
+          envkey_DJANGO__ENCRYPTION_SECRET_KEY: maf6cGi2j4Y8F0bw3bvlF9qgiZemMBrT_BSTcK-W_AE=
+          envkey_JWT__SECRET_KEY: c660e190c0bc668f25527edc17a17cb685fc8cb048878f75550e310b708b7d5f
+          envkey_JWT__ALGORITHM: HS256
+          envkey_DATABASE__HOST: 127.0.0.1
+          envkey_DATABASE__NAME: subscription_manager_development
+          envkey_DATABASE__PORT: 5432
+          envkey_DATABASE__USER: admin
+          envkey_DATABASE__PASSWORD: admin
+          envkey_CACHE__HOST: 127.0.0.1
+          envkey_CACHE__PORT: 6379
+          envkey_CACHE__DB: 0
+          envkey_CACHE__CELERY_DB: 1
+          envkey_LOGGING__LEVEL: INFO
+
+      - name: Run the linters
+        run: make lint
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.1.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: app/uv.lock
+
+      - name: Create the environment file
+        uses: SpicyPizza/create-envfile@v2
+        with:
+          directory: app
+          file_name: .env
+          envkey_ENVIRONMENT: local
+          envkey_DJANGO__SECRET_KEY: ci-only-not-a-real-secret-key-value-0001
+          envkey_DJANGO__DEBUG: false
+          envkey_DJANGO__ALLOWED_HOSTS__0: http://127.0.0.1:8000
+          envkey_DJANGO__ENCRYPTION_SECRET_KEY: maf6cGi2j4Y8F0bw3bvlF9qgiZemMBrT_BSTcK-W_AE=
+          envkey_JWT__SECRET_KEY: c660e190c0bc668f25527edc17a17cb685fc8cb048878f75550e310b708b7d5f
+          envkey_JWT__ALGORITHM: HS256
+          envkey_DATABASE__HOST: 127.0.0.1
+          envkey_DATABASE__NAME: subscription_manager_development
+          envkey_DATABASE__PORT: 5432
+          envkey_DATABASE__USER: admin
+          envkey_DATABASE__PASSWORD: admin
+          envkey_CACHE__HOST: 127.0.0.1
+          envkey_CACHE__PORT: 6379
+          envkey_CACHE__DB: 0
+          envkey_CACHE__CELERY_DB: 1
+          envkey_LOGGING__LEVEL: INFO
+
+      - name: Run the test suite
+        run: make test-cov
+
+      - name: Stop the backing services
+        if: always()
+        run: docker compose down -v

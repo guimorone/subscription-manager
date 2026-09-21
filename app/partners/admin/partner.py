@@ -39,7 +39,7 @@ class PartnerAdmin(PartnerAdminMixin, BaseSmallVolumeParentPolymorphicAdmin):
         VizioPartner,
         WisterPartner,
     )
-    list_display = ("code", "is_active")
+    list_display = ("code", "api_key_suffix", "is_active")
     list_filter = ("is_active", "code")
     search_fields = ("code", "description")
     fieldsets = (

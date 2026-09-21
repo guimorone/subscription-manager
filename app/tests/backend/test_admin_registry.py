@@ -3,11 +3,12 @@ from django.contrib import admin
 
 from authentication.models import DeviceCodeSession, JWTSession
 from coupons.models import CouponCampaing, CouponCode
-from partners.models import Partner, StripePartner
+from partners.minu.models import MinuTransaction
+from partners.models import Partner, StripePartner, WebhookEvent
 from profiles.models import Character, Profile
 from subscriptions.models import StripeSubscription, Subscription
 from territories.models import Region
-from users.models import User
+from users.models import PartnerUserIdCredential, StripeCustomerUserCredential, User, UserCredential
 
 
 @pytest.mark.parametrize(
@@ -25,6 +26,11 @@ from users.models import User
         CouponCode,
         JWTSession,
         DeviceCodeSession,
+        WebhookEvent,
+        MinuTransaction,
+        UserCredential,
+        StripeCustomerUserCredential,
+        PartnerUserIdCredential,
     ],
 )
 def test_model_is_registered_in_admin(model: type) -> None:

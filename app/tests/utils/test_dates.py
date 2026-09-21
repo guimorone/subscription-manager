@@ -18,6 +18,5 @@ from utils.dates import calculate_age
     ],
 )
 def test_calculate_age(birthday: date, today: date, expected: int) -> None:
-    with patch("utils.dates.date") as mock_date:
-        mock_date.today.return_value = today
+    with patch("utils.dates.timezone.localdate", return_value=today):
         assert calculate_age(birthday) == expected

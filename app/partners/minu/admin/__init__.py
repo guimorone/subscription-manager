@@ -1,3 +1,3 @@
-from partners.minu.admin import config
+from partners.minu.admin import config, transaction
 
-__all__ = ["config"]
+__all__ = ["config", "transaction"]

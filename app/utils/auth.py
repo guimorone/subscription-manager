@@ -4,6 +4,7 @@ from datetime import datetime
 
 import jwt
 import structlog
+from asgiref.sync import sync_to_async
 from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 from jwt import DecodeError
@@ -88,3 +89,18 @@ def generate_refresh_token(session_uuid: uuid.UUID) -> str:
             "k": "r",
         }
     )
+
+
+async def agenerate_access_token(session_uuid: uuid.UUID, subscription_expiration_date: datetime | None) -> str:
+    """Async-safe twin: the JWT settings come from Constance, whose reads must leave the event loop."""
+    return await sync_to_async(generate_access_token)(session_uuid, subscription_expiration_date)
+
+
+async def agenerate_refresh_token(session_uuid: uuid.UUID) -> str:
+    """Async-safe twin: the JWT settings come from Constance, whose reads must leave the event loop."""
+    return await sync_to_async(generate_refresh_token)(session_uuid)
+
+
+async def adecode_token(token: str, verify_exp: bool = True) -> dict[str, str | int]:
+    """Async-safe twin: the JWT settings come from Constance, whose reads must leave the event loop."""
+    return await sync_to_async(decode_token)(token, verify_exp)

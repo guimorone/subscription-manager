@@ -19,13 +19,13 @@ The image runs as the unprivileged `app` user (uid 10001), exposes 8000, and dec
 
 ## Compose topology
 
-| Service | Role |
-|---|---|
-| `postgres_db` | Postgres 18. Volume mounts at `/var/lib/postgresql` — 18+ puts data in a versioned subdirectory and mounting `/data` makes it restart-loop. `max_locks_per_transaction=512` is required by the test suite, which builds the whole schema in one transaction per xdist worker. |
-| `valkey` | Cache, Constance backing store, and Celery broker/result backend — on separate logical databases |
-| `app` | uvicorn, workers scaled to `2 × nproc + 1` clamped to 2–8 |
-| `celery_worker` | Task execution |
-| `celery_beat` | `DatabaseScheduler`, so schedules are managed in the admin |
+| Service         | Role                                                                                                                                                                                                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres_db`   | Postgres 18. Volume mounts at `/var/lib/postgresql` — 18+ puts data in a versioned subdirectory and mounting `/data` makes it restart-loop. `max_locks_per_transaction=512` is required by the test suite, which builds the whole schema in one transaction per xdist worker. |
+| `valkey`        | Cache, Constance backing store, and Celery broker/result backend — on separate logical databases                                                                                                                                                                              |
+| `app`           | uvicorn, workers scaled to `2 × nproc + 1` clamped to 2–8                                                                                                                                                                                                                     |
+| `celery_worker` | Task execution                                                                                                                                                                                                                                                                |
+| `celery_beat`   | `DatabaseScheduler`, so schedules are managed in the admin                                                                                                                                                                                                                    |
 
 Both Celery services override the entrypoint (it is web-only) and wait on `app` with `service_started` — **not** `service_healthy`. The app's health check includes a Celery ping, so gating on health would deadlock: the worker would wait for an app that cannot become healthy until the worker is up.
 
@@ -74,6 +74,16 @@ Build on pull requests without pushing, so a broken Dockerfile is caught before 
 Containers read `app/.env` via `env_file`, with `DATABASE__HOST` and `CACHE__HOST` overridden per service to the compose service names. See [configuration.md](configuration.md).
 
 `app/.env` is gitignored and never reaches the image — `.dockerignore` excludes `**.env*` (verified with a probe build).
+
+## Base image
+
+Both build stages run on `ghcr.io/astral-sh/uv:python3.14-trixie-slim` (Debian 13).
+
+It was Alpine until `iptocc` was added. That package publishes manylinux, macOS and Windows wheels but **no musllinux wheel**, so on a musl base it fell back to the source distribution and compiled a Rust crate on every image build. Moving to a glibc base makes it a prebuilt wheel again.
+
+The trade is a larger image for faster, more reproducible builds. If you ever move back to Alpine, the builder stage needs `cargo` and `rust` reinstated, and every image build pays that compile.
+
+Debian package names differ from Alpine's, so the two stages install `build-essential`/`libpq-dev` and `curl`/`libpq5` respectively, clean up `/var/lib/apt/lists/*` rather than `/var/cache/apk/*`, and create the unprivileged user with `groupadd`/`useradd -r` rather than `addgroup`/`adduser -S`.
 
 ## Related
 

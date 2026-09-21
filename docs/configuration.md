@@ -2,10 +2,10 @@
 
 Two layers, chosen by how often a value changes and who should change it.
 
-| Layer | Where | Changes require | Use for |
-|---|---|---|---|
-| **Environment** | `app/.env`, via pydantic-settings | a restart | secrets, infrastructure endpoints, anything needed before the database is reachable |
-| **Constance** | `/admin/constance/config/` | nothing | operational knobs an admin should tune live |
+| Layer           | Where                             | Changes require | Use for                                                                             |
+| --------------- | --------------------------------- | --------------- | ----------------------------------------------------------------------------------- |
+| **Environment** | `app/.env`, via pydantic-settings | a restart       | secrets, infrastructure endpoints, anything needed before the database is reachable |
+| **Constance**   | `/admin/constance/config/`        | nothing         | operational knobs an admin should tune live                                         |
 
 ## Environment
 
@@ -13,16 +13,16 @@ Two layers, chosen by how often a value changes and who should change it.
 
 Copy [app/.env.example](../app/.env.example) to `app/.env` and fill it in.
 
-| Prefix | Covers |
-|---|---|
+| Prefix        | Covers                                                                                         |
+| ------------- | ---------------------------------------------------------------------------------------------- |
 | `ENVIRONMENT` | `local` / `staging` / `production` — drives log rendering, CORS, and the email backend default |
-| `API__` | docs title and description |
-| `DJANGO__` | `SECRET_KEY`, `ENCRYPTION_SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS__0..n` |
-| `DATABASE__` | Postgres connection |
-| `CACHE__` | Valkey host/port/password, `DB` for the cache, `CELERY_DB` for the broker |
-| `LOGGING__` | `LEVEL` |
-| `EMAIL__` | SMTP settings — see below |
-| `JWT__` | signing defaults, overridable in Constance |
+| `API__`       | docs title and description                                                                     |
+| `DJANGO__`    | `SECRET_KEY`, `ENCRYPTION_SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS__0..n`                          |
+| `DATABASE__`  | Postgres connection                                                                            |
+| `CACHE__`     | Valkey host/port/password, `DB` for the cache, `CELERY_DB` for the broker                      |
+| `LOGGING__`   | `LEVEL`                                                                                        |
+| `EMAIL__`     | SMTP settings — see below                                                                      |
+| `JWT__`       | signing defaults, overridable in Constance                                                     |
 
 `extra="ignore"` is set, so `.env` may carry variables the app doesn't read — `DJANGO_SUPERUSER_*` is consumed only by the container entrypoint.
 
@@ -41,13 +41,13 @@ uv run python -c "import secrets; print(secrets.token_hex(32))"
 
 Backed by the database and cached in Valkey. Constance is read on **every request**, so a shared cache is mandatory — it explicitly rejects `LocMemCache` as per-process.
 
-| Key | Meaning |
-|---|---|
-| `MAX_ACTIVE_SUBSCRIPTIONS_PER_USER` / `MAX_ACTIVE_SESSIONS_PER_USER` | blank = unlimited |
-| `MIN_APP_VERSION` | minimum client version |
-| `CORS_ALLOWED_ORIGINS` | one origin per line; applies immediately, no restart |
-| `JWT_*` | blank = use the `JWT__*` environment value |
-| `SEND_INVOICES_VIA_ERP`, `SUBSCRIPTION_KINDS_TO_SEND_INVOICE`, `SEND_MESSAGES_VIA_WEBHOOK` | feature toggles |
+| Key                                                                                        | Meaning                                              |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `MAX_ACTIVE_SUBSCRIPTIONS_PER_USER` / `MAX_ACTIVE_SESSIONS_PER_USER`                       | blank = unlimited                                    |
+| `MIN_APP_VERSION`                                                                          | minimum client version                               |
+| `CORS_ALLOWED_ORIGINS`                                                                     | one origin per line; applies immediately, no restart |
+| `JWT_*`                                                                                    | blank = use the `JWT__*` environment value           |
+| `SEND_INVOICES_VIA_ERP`, `SUBSCRIPTION_KINDS_TO_SEND_INVOICE`, `SEND_MESSAGES_VIA_WEBHOOK` | feature toggles                                      |
 
 ### Reading Constance safely
 
@@ -61,7 +61,7 @@ Resolve values **inside** functions, never at module scope — [app/utils/cors.p
 
 All four JWT settings resolve Constance-first, falling back to the environment when the Constance value is blank. A fresh database therefore never has an empty signing key.
 
-The admin's *Generate* button on `JWT_SECRET_KEY` fills the field client-side via `crypto.getRandomValues`; the value only persists on **Save**.
+The admin's _Generate_ button on `JWT_SECRET_KEY` fills the field client-side via `crypto.getRandomValues`; the value only persists on **Save**.
 
 **Rotating the secret invalidates every outstanding access and refresh token.** Because Constance is cached in Valkey rather than per-process memory, the rotation reaches all workers at once.
 

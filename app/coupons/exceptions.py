@@ -1,4 +1,5 @@
-from utils.exceptions import HTTPBadRequestException, HTTPNotFoundException
+from utils import messages
+from utils.exceptions import ErrorReason, HTTPBadRequestException, HTTPNotFoundException
 
 
 class CouponNotFoundError(HTTPNotFoundException):
@@ -31,3 +32,8 @@ class StripeCouponRequiresParamsError(HTTPBadRequestException):
 
 class StripeCouponCampaignMissingPriceIdError(HTTPBadRequestException):
     message = "Stripe coupon campaign missing price_id"
+
+
+class CouponRegionMismatchError(HTTPBadRequestException):
+    message = messages.COUPON_REGION_MISMATCH
+    reason = ErrorReason.COUPON_REGION_MISMATCH

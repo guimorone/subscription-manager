@@ -5,7 +5,14 @@ from typing import ClassVar
 from asgiref.sync import sync_to_async
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.template.loader import render_to_string
+from django.views.defaults import page_not_found, server_error
 from health_check.views import HealthCheckView as BaseHealthCheckView
+
+from api.errors import error_body
+from utils import messages
+from utils.exceptions import ErrorCode
+
+API_PREFIX = "/api/"
 
 
 class HealthCheckView(BaseHealthCheckView):
@@ -92,3 +99,20 @@ class HealthCheckView(BaseHealthCheckView):
         return JsonResponse(
             {str(plugin_identifier): str(p.pretty_status()) for plugin_identifier, p in plugins.items()}, status=status
         )
+
+
+def api_not_found(request: HttpRequest, exception: Exception) -> HttpResponse:
+    """An unmatched URL never reaches the API, so the envelope is produced here instead of by a handler."""
+    if request.path.startswith(API_PREFIX):
+        return JsonResponse(error_body(ErrorCode.NOT_FOUND, messages.NOT_FOUND), status=HTTPStatus.NOT_FOUND)
+
+    return page_not_found(request, exception)
+
+
+def api_server_error(request: HttpRequest) -> HttpResponse:
+    if request.path.startswith(API_PREFIX):
+        return JsonResponse(
+            error_body(ErrorCode.INTERNAL_ERROR, messages.INTERNAL_ERROR), status=HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+
+    return server_error(request)

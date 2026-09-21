@@ -34,7 +34,7 @@ class CouponCampaingAdminMixin(PartnerCodeFilterMixin):
     inlines: ClassVar[list[type]] = [CouponCodeInline]
     actions_detail: ClassVar[list[str]] = ["generate_coupon_codes"]
 
-    @action(description="Generate Coupon Codes", icon="confirmation_number", url_path="generate-codes")  # ty: ignore[call-non-callable]
+    @action(description="Generate Coupon Codes", icon="confirmation_number", url_path="generate-codes")
     def generate_coupon_codes(self, request: HttpRequest, object_id: int) -> HttpResponse:
         campaing = get_object_or_404(CouponCampaing, pk=object_id)
         form = GenerateCouponCodesForm(request.POST or None)

@@ -1,9 +1,13 @@
 import uuid
+from base64 import b64encode
+from collections.abc import Iterator
 from datetime import date
 
 import pytest
 from constance import config as constance_config
 from dateutil.relativedelta import relativedelta
+from django.core.cache import cache
+from django.test import AsyncClient
 from django.utils import timezone
 
 from authentication.models import DeviceCodeSession, JWTSession
@@ -31,11 +35,35 @@ from territories.models import Region
 from users.models import User
 from users.models.user_address import UserAddress
 from users.models.user_agreement import UserAgreement
+from users.models.user_credential import PhoneNumberUserCredential
 from users.models.user_identity_document import UserIdentityDocument, UserIdentityDocumentType
+from utils.auth import generate_access_token
+
+
+@pytest.fixture(autouse=True)
+def reset_throttles() -> Iterator[None]:
+    """Fixed-window counters live in Valkey, so one test's requests would otherwise throttle the next test's."""
+    client = cache._cache.get_client()
+    pattern = cache.make_key("throttle:*")
+
+    keys = list(client.scan_iter(match=pattern))
+    if keys:
+        client.delete(*keys)
+
+    yield
 
 
 @pytest.fixture
 def user(db):
+    return User.objects.create_user(
+        email=f"test-{uuid.uuid4().hex}@example.com",
+        password="testpass123",
+        is_active=True,
+    )
+
+
+@pytest.fixture
+def user_secondary(db):
     return User.objects.create_user(
         email=f"test-{uuid.uuid4().hex}@example.com",
         password="testpass123",
@@ -317,6 +345,43 @@ def profile_limit(db, profile):
         books=30,
         videos=60,
     )
+
+
+@pytest.fixture
+def phone_number_credential(db, user, partner_digible):
+    return PhoneNumberUserCredential.objects.create(user=user, partner=partner_digible, msisdn="+5491126624882")
+
+
+@pytest.fixture
+def phone_number_credential_without_partner(db, user_secondary):
+    return PhoneNumberUserCredential.objects.create(user=user_secondary, msisdn="+5511999999999")
+
+
+@pytest.fixture
+def api_client():
+    return AsyncClient()
+
+
+@pytest.fixture
+def access_token(db, jwt_session):
+    return generate_access_token(jwt_session.uuid, None)
+
+
+@pytest.fixture
+def bearer_headers(access_token):
+    return {"Authorization": f"Bearer {access_token}"}
+
+
+@pytest.fixture
+def api_key_headers(db, partner_internal):
+    return {"x-api-key": partner_internal.api_key}
+
+
+@pytest.fixture
+def basic_auth_headers(db, partner_digible):
+    raw = f"{partner_digible.username}:{partner_digible.password}".encode()
+
+    return {"Authorization": f"Basic {b64encode(raw).decode()}"}
 
 
 @pytest.fixture

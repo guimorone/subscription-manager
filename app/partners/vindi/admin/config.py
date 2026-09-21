@@ -13,7 +13,7 @@ class VindiPartnerAdmin(PartnerAdminMixin, BaseSmallVolumeChildPolymorphicAdmin)
     search_fields = ("code", "description")
     fieldsets = (
         (None, {"fields": ("code", "description", "is_active")}),
-        ("Configuration", {"fields": ("api_base_url", "api_key")}),
+        ("Configuration", {"fields": ("api_key", "api_base_url", "api_token")}),
     )
     actions_list: ClassVar[list[str]] = ["regenerate_all_api_keys"]
     actions_row: ClassVar[list[str]] = ["regenerate_api_key"]

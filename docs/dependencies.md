@@ -12,12 +12,29 @@ Then **actually run the app** — `make docker-up` and click through `/admin/`. 
 
 ## Pinned on purpose
 
-**`django >= 6.0.2, <6.1`** — `django-celery-beat` 2.9.0 caps Django below 6.1 ([celery/django-celery-beat#1079](https://github.com/celery/django-celery-beat/issues/1079)). Everything else is at latest. When that cap lifts, two things move together:
+**`django >= 6.0.2, <6.1`** — `django-celery-beat` 2.9.0 caps Django below 6.1 ([celery/django-celery-beat#1079](https://github.com/celery/django-celery-beat/issues/1079)). This is a hard metadata constraint in the package, so the resolver enforces it whether or not we declare it. Everything else is at latest. When that cap lifts, two things move together:
 
 - remove the `# TODO` and the `<6.1` bound in [app/pyproject.toml](../app/pyproject.toml)
 - migrate `EMAIL_*` settings to the `MAILERS` dict — Django 6.1 deprecates them, removal in 7.0
 
 Django 6.1's other backwards-incompatible changes were audited against this codebase and none apply.
+
+**`iptocc >= 3.3, < 4.0`** — the version tracks its bundled IP-to-country dataset, not its API, so the package republishes most days. A tight floor would churn `uv.lock` constantly; the range is deliberately wide with only the major capped.
+
+## Not pinned, despite appearances
+
+`ruff` was previously held at `>=0.16.3,<0.16.4` with a note that later versions "do not install cleanly on Windows". That was a misdiagnosis, and the cap is gone.
+
+The failure is `uv sync` reporting `failed to remove file ...\.venv\Scripts\ruff.exe: Access is denied. (os error 5)`. It has nothing to do with the ruff version — an editor extension runs a `ruff` language server out of the project venv and holds the binary open. Killing the process does not help; the editor respawns it within a second.
+
+Windows permits renaming a running executable even when it refuses to delete it, so the way through is:
+
+```powershell
+Rename-Item .\.venv\Scripts\ruff.exe ruff.exe.old -Force
+uv sync
+```
+
+Delete the `.old` file on a later run, once the handle is released.
 
 ## Lint and type-check suppressions
 
@@ -43,7 +60,7 @@ These are not reachable without a django-stubs mypy plugin, which `ty` does not 
 
 Everything else was fixed: 46 real diagnostics, including replacing `get_user_model()` variable annotations with the concrete `users.models.User`.
 
-> `ty` silently checked **nothing** until `[tool.ty.src] include` was corrected — it resolved relative to `app/pyproject.toml`, so `include = ["app"]` looked for `app/app` and reported "All checks passed". If `ty check` ever prints *"No python files found"*, it is not passing, it is idle.
+> `ty` silently checked **nothing** until `[tool.ty.src] include` was corrected — it resolved relative to `app/pyproject.toml`, so `include = ["app"]` looked for `app/app` and reported "All checks passed". If `ty check` ever prints _"No python files found"_, it is not passing, it is idle.
 
 ## Vendored template overrides — re-diff on every upgrade
 

@@ -15,7 +15,7 @@ class GooglePlayStorePartnerAdmin(PartnerAdminMixin, BaseSmallVolumeChildPolymor
     search_fields = ("code", "description")
     fieldsets = (
         (None, {"fields": ("code", "description", "is_active")}),
-        ("Configuration", {"fields": ("api_key", "credentials")}),
+        ("Configuration", {"fields": ("api_key", "credentials", "application_package_name")}),
     )
     actions_list: ClassVar[list[str]] = ["regenerate_all_api_keys"]
     actions_row: ClassVar[list[str]] = ["regenerate_api_key"]

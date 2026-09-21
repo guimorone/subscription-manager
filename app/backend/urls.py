@@ -19,10 +19,13 @@ from django.contrib import admin
 from django.urls import path
 
 from api.config import api
-from backend.views import HealthCheckView
+from backend.views import HealthCheckView, api_not_found, api_server_error
 
 urlpatterns = [
     path("health/", HealthCheckView.as_view(), name="health_check"),
     path("admin/", admin.site.urls),
-    path("api/", api.urls),
+    path("api/v1/", api.urls),
 ]
+
+handler404 = api_not_found
+handler500 = api_server_error

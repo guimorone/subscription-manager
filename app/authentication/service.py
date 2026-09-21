@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 
+from asgiref.sync import sync_to_async
 from constance import config
 
 from authentication.models import DeviceCodeSession, JWTSession
@@ -9,8 +10,13 @@ from partners.models import Partner
 from subscriptions.service import SubscriptionService
 from users.models import User
 from users.service import UserService
-from utils.auth import decode_token, generate_access_token, generate_refresh_token
-from utils.exceptions import ActiveSessionsLimitReached, JWTTokenIsNotValid, UserNotActiveException
+from utils.auth import adecode_token, agenerate_access_token, agenerate_refresh_token
+from utils.exceptions import (
+    ActiveSessionsLimitReached,
+    InvalidCredentials,
+    JWTTokenIsNotValid,
+    UserNotActiveException,
+)
 
 
 def _parse_uuid(s: str | int) -> uuid.UUID:
@@ -42,7 +48,7 @@ class AuthenticationService:
     @staticmethod
     async def get_user_by_token(token: str) -> User | None:
         try:
-            payload = decode_token(token)
+            payload = await adecode_token(token)
         except JWTTokenIsNotValid:
             return None
 
@@ -62,6 +68,52 @@ class AuthenticationService:
         return jwt_session.user
 
     @staticmethod
+    async def authenticate_with_password(email: str, password: str) -> User:
+        """Verify an email and password, failing identically whether the email or the password is wrong."""
+        user = await UserService.get_user_by_email(email)
+        if user is None or not await sync_to_async(user.check_password)(password):
+            raise InvalidCredentials()
+
+        if not user.is_active:
+            raise UserNotActiveException()
+
+        return user
+
+    @staticmethod
+    async def refresh(refresh_token: str) -> TokenPair:
+        """Resolve the session owner from a refresh token, then rotate the pair."""
+        payload = await adecode_token(refresh_token)
+        if payload.get("k") != "r":
+            raise JWTTokenIsNotValid("Token is not a refresh token")
+
+        session_uuid_str = payload.get("sid")
+        if not session_uuid_str:
+            raise JWTTokenIsNotValid("Token missing session ID")
+
+        try:
+            session_uuid = _parse_uuid(session_uuid_str)
+        except ValueError:
+            raise JWTTokenIsNotValid("Invalid session UUID in token")
+
+        jwt_session = await AuthenticationService.get_jwt_session_by_uuid(session_uuid)
+        if not jwt_session:
+            raise JWTTokenIsNotValid("Session not found")
+
+        return await AuthenticationService.refresh_tokens_for_user(jwt_session.user, refresh_token)
+
+    @staticmethod
+    async def get_device_code_session(code: str) -> DeviceCodeSession | None:
+        try:
+            code_uuid = _parse_uuid(code)
+        except ValueError:
+            return None
+
+        try:
+            return await DeviceCodeSession.objects.select_related("jwt_session__user").aget(code=code_uuid)
+        except DeviceCodeSession.DoesNotExist:
+            return None
+
+    @staticmethod
     async def get_or_create_device_code(code: str, partner: Partner | None) -> DeviceCodeSession:
         try:
             code_uuid = _parse_uuid(code)
@@ -76,12 +128,13 @@ class AuthenticationService:
 
     @staticmethod
     async def check_session_limits(user: User) -> None:
-        if config.MAX_ACTIVE_SESSIONS_PER_USER is None:
+        limit = await sync_to_async(lambda: config.MAX_ACTIVE_SESSIONS_PER_USER)()
+        if limit is None:
             return
 
         active_sessions_count = await JWTSession.objects.filter(user=user).acount()
 
-        if active_sessions_count >= config.MAX_ACTIVE_SESSIONS_PER_USER:
+        if active_sessions_count >= limit:
             raise ActiveSessionsLimitReached()
 
     @staticmethod
@@ -110,8 +163,8 @@ class AuthenticationService:
             jwt_session = device_code.jwt_session
             subscription_expiration = await _get_subscription_expiration_date(jwt_session.user)
 
-        access_token = generate_access_token(jwt_session.uuid, subscription_expiration)
-        refresh_token = generate_refresh_token(jwt_session.uuid)
+        access_token = await agenerate_access_token(jwt_session.uuid, subscription_expiration)
+        refresh_token = await agenerate_refresh_token(jwt_session.uuid)
         await UserService.update_last_login(jwt_session.user)
 
         return TokenPair(access_token=access_token, refresh_token=refresh_token)
@@ -126,8 +179,8 @@ class AuthenticationService:
         jwt_session = await JWTSession.objects.acreate(user=user)
         subscription_expiration = await _get_subscription_expiration_date(user)
 
-        access_token = generate_access_token(jwt_session.uuid, subscription_expiration)
-        refresh_token = generate_refresh_token(jwt_session.uuid)
+        access_token = await agenerate_access_token(jwt_session.uuid, subscription_expiration)
+        refresh_token = await agenerate_refresh_token(jwt_session.uuid)
         await UserService.update_last_login(user)
 
         return TokenPair(access_token=access_token, refresh_token=refresh_token)
@@ -137,7 +190,7 @@ class AuthenticationService:
         if not user.is_active:
             raise UserNotActiveException()
 
-        payload = decode_token(refresh_token)
+        payload = await adecode_token(refresh_token)
 
         if payload.get("k") != "r":
             raise JWTTokenIsNotValid("Token is not a refresh token")
@@ -160,15 +213,15 @@ class AuthenticationService:
 
         subscription_expiration = await _get_subscription_expiration_date(user)
 
-        access_token = generate_access_token(jwt_session.uuid, subscription_expiration)
-        new_refresh_token = generate_refresh_token(jwt_session.uuid)
+        access_token = await agenerate_access_token(jwt_session.uuid, subscription_expiration)
+        new_refresh_token = await agenerate_refresh_token(jwt_session.uuid)
 
         return TokenPair(access_token=access_token, refresh_token=new_refresh_token)
 
     @staticmethod
     async def revoke_token(token: str) -> None:
         try:
-            payload = decode_token(token, verify_exp=False)
+            payload = await adecode_token(token, verify_exp=False)
         except JWTTokenIsNotValid:
             return
 

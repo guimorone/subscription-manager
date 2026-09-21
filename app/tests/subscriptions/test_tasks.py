@@ -29,7 +29,7 @@ def _subscription_with_period(user: User, partner: InternalPartner, ends_at_offs
 
 
 def test_expires_only_subscriptions_whose_period_ended(user: User, partner_internal: InternalPartner) -> None:
-    ended = _subscription_with_period(user, partner_internal, -1)
+    ended = _subscription_with_period(user, partner_internal, -48)
     still_running = _subscription_with_period(user, partner_internal, 1)
 
     assert expire_ended_subscriptions() == 1
@@ -41,18 +41,41 @@ def test_expires_only_subscriptions_whose_period_ended(user: User, partner_inter
 
 
 def test_is_idempotent(user: User, partner_internal: InternalPartner) -> None:
-    _subscription_with_period(user, partner_internal, -1)
+    _subscription_with_period(user, partner_internal, -48)
 
     assert expire_ended_subscriptions() == 1
     assert expire_ended_subscriptions() == 0
 
 
 def test_ignores_already_inactive_subscriptions(user: User, partner_internal: InternalPartner) -> None:
-    subscription = _subscription_with_period(user, partner_internal, -1)
+    subscription = _subscription_with_period(user, partner_internal, -48)
     subscription.status = SubscriptionStatus.INACTIVE
     subscription.save()
 
     assert expire_ended_subscriptions() == 0
+
+
+def test_a_period_inside_the_lag_is_left_alone(user: User, partner_internal: InternalPartner) -> None:
+    recently_ended = _subscription_with_period(user, partner_internal, -1)
+
+    assert expire_ended_subscriptions() == 0
+
+    recently_ended.refresh_from_db()
+    assert recently_ended.status == SubscriptionStatus.ACTIVE
+
+
+@pytest.mark.parametrize("status", [SubscriptionStatus.GRACE_PERIOD, SubscriptionStatus.RETRY_PERIOD])
+def test_a_dunning_subscription_is_left_to_the_partner(
+    user: User, partner_internal: InternalPartner, status: str
+) -> None:
+    subscription = _subscription_with_period(user, partner_internal, -48)
+    subscription.status = status
+    subscription.save()
+
+    assert expire_ended_subscriptions() == 0
+
+    subscription.refresh_from_db()
+    assert subscription.status == status
 
 
 @pytest.mark.django_db(transaction=True)

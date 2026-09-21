@@ -12,7 +12,14 @@ COUPON_CAMPAING_PARTNERS = [PartnerCode.INTERNAL, PartnerCode.MINU, PartnerCode.
 class CouponCampaing(BasePolymorphicModel):
     name = models.CharField(max_length=50, verbose_name="Name")
     region = models.ForeignKey(
-        Region, on_delete=models.CASCADE, related_name="campaings", db_index=True, verbose_name="Region"
+        Region,
+        on_delete=models.CASCADE,
+        related_name="campaings",
+        db_index=True,
+        blank=True,
+        null=True,
+        verbose_name="Region",
+        help_text="Leave empty for a campaign that any country may redeem.",
     )
     partner = models.ForeignKey(
         Partner,

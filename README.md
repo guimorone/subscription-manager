@@ -7,10 +7,27 @@ Unified Subscription Manager System for all apps
 - [CLAUDE.md](CLAUDE.md) — conventions and gotchas for working in this repo
 - [CHANGELOG.md](CHANGELOG.md) — release history
 - [docs/architecture.md](docs/architecture.md) — apps, the partner/subscription pairing, Celery topology
+- [docs/api.md](docs/api.md) — the v1 HTTP API contract and the rules that are easy to break
+- [docs/roadmap.md](docs/roadmap.md) — **temporary**: outstanding work, delete once it is all done
+- [docs/image.md](docs/image.md) — running the published container image
 - [docs/partners.md](docs/partners.md) — adding or removing a partner integration
+- [docs/msisdn.md](docs/msisdn.md) — how phone identifiers are stored and resolved
 - [docs/configuration.md](docs/configuration.md) — environment vs. admin-editable settings
 - [docs/deployment.md](docs/deployment.md) — image, compose topology, releases
 - [docs/dependencies.md](docs/dependencies.md) — upgrading, pins, lint suppressions
+
+## Run the published image
+
+No checkout required. The role is chosen by the command, and with `ENVIRONMENT=local` any
+missing secret is generated at boot:
+
+```bash
+docker run --rm -p 8000:8000 -e ENVIRONMENT=local ghcr.io/guimorone/subscription-manager:latest
+```
+
+`worker`, `beat` and `migrate` select the other roles. Read [docs/image.md](docs/image.md)
+before using it for anything you intend to keep — generated secrets are ephemeral, and a
+multi-container setup must set them explicitly.
 
 ## Requirements
 

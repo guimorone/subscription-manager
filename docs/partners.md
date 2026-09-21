@@ -2,7 +2,7 @@
 
 A "partner" is a third-party billing or distribution integration — an app store, a payment gateway, a telco. Each one gets a `Partner` subclass holding its credentials and a matching `Subscription` subclass holding its subscription shape.
 
-There is **no registry and no factory**. Extension is four hand-maintained lists plus `django-polymorphic` inheritance. Miss one and the partner silently half-exists.
+There is **no registry and no factory**. Extension is six hand-maintained lists plus `django-polymorphic` inheritance. Miss one and the partner silently half-exists.
 
 ## Current partners
 
@@ -39,14 +39,18 @@ views/  datasets/  inlines/        empty packages unless needed
 
 Credentials go in `EncryptedTextField` columns on the `Partner` subclass — never in settings or environment variables.
 
-### 4. Wire the four lists
+### 4. Wire the six lists
 
-| File | Add |
-|---|---|
-| [app/partners/models/\_\_init\_\_.py](../app/partners/models/__init__.py) | import + `__all__` entry |
-| [app/partners/admin/\_\_init\_\_.py](../app/partners/admin/__init__.py) | side-effect import (`# noqa: F401`) that triggers `@admin.register` |
-| [app/partners/admin/partner.py](../app/partners/admin/partner.py) | import + `child_models` entry |
-| [app/subscriptions/models/\_\_init\_\_.py](../app/subscriptions/models/__init__.py) | import + `__all__` entry |
+| File                                                                                | Add                                                                 |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [app/partners/models/\_\_init\_\_.py](../app/partners/models/__init__.py)           | import + `__all__` entry                                            |
+| [app/partners/admin/\_\_init\_\_.py](../app/partners/admin/__init__.py)             | side-effect import (`# noqa: F401`) that triggers `@admin.register` |
+| [app/partners/admin/partner.py](../app/partners/admin/partner.py)                   | import + `child_models` entry                                       |
+| [app/subscriptions/models/\_\_init\_\_.py](../app/subscriptions/models/__init__.py) | import + `__all__` entry                                            |
+| [app/partners/views/webhooks.py](../app/partners/views/webhooks.py)                 | the partner's webhook sub-router, if it delivers callbacks          |
+| [app/subscriptions/views/purchases.py](../app/subscriptions/views/purchases.py)     | the partner's purchase sub-router, if it sells subscriptions        |
+
+The last two are route aggregators. A partner missing from them has models and admin but no HTTP surface, which is easy to miss because nothing fails — the routes simply are not there. Inbound partner-driven routes live in a third aggregator, [app/partners/views/partners.py](../app/partners/views/partners.py), which only the five partners that call us appear in.
 
 ### 5. Add the Subscription side
 
@@ -71,7 +75,7 @@ The same list in reverse, plus:
 
 - delete `app/partners/<slug>/`
 - remove the `PARTNER_CODE_CHOICES` entry and the `PartnerCode` member
-- check [app/users/models/user_credential.py](../app/users/models/user_credential.py) — `PHONE_NUMBER_PARTNERS` drives `limit_choices_to` and changing it produces a migration
+- check [app/users/models/user_credential.py](../app/users/models/user_credential.py) — `PHONE_NUMBER_PARTNERS` drives `limit_choices_to` and changing it produces a migration. The carrier FK is **optional** (`null=True`, `on_delete=SET_NULL`), so removing a partner clears the carrier on its phone credentials rather than deleting them. `limit_choices_to` constrains only the admin form widget, never the database
 - check `CONSTANCE_CONFIG` in `backend/settings.py` for defaults naming the slug
 - grep the whole tree for the slug and the class-name prefix before declaring done
 

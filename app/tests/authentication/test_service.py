@@ -37,7 +37,7 @@ async def test_get_user_jwt_sessions(user: User, jwt_session: JWTSession) -> Non
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_expired_raises(user: User) -> None:
-    with patch("authentication.service.decode_token", side_effect=JWTTokenExpired()):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, side_effect=JWTTokenExpired()):
         with pytest.raises(JWTTokenExpired):
             await AuthenticationService.get_user_by_token("t")
 
@@ -45,7 +45,7 @@ async def test_get_user_by_token_expired_raises(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_invalid_returns_none(user: User) -> None:
-    with patch("authentication.service.decode_token", side_effect=JWTTokenIsNotValid()):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, side_effect=JWTTokenIsNotValid()):
         result = await AuthenticationService.get_user_by_token("t")
     assert result is None
 
@@ -53,7 +53,7 @@ async def test_get_user_by_token_invalid_returns_none(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_no_sid_returns_none(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"other": "x"}):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, return_value={"other": "x"}):
         result = await AuthenticationService.get_user_by_token("t")
     assert result is None
 
@@ -61,7 +61,7 @@ async def test_get_user_by_token_no_sid_returns_none(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_invalid_uuid_returns_none(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"sid": "not-a-uuid"}):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, return_value={"sid": "not-a-uuid"}):
         result = await AuthenticationService.get_user_by_token("t")
     assert result is None
 
@@ -69,7 +69,7 @@ async def test_get_user_by_token_invalid_uuid_returns_none(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_session_not_found(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"sid": str(uuid.uuid4())}):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, return_value={"sid": str(uuid.uuid4())}):
         result = await AuthenticationService.get_user_by_token("t")
     assert result is None
 
@@ -77,7 +77,9 @@ async def test_get_user_by_token_session_not_found(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_get_user_by_token_success(user: User, jwt_session: JWTSession) -> None:
-    with patch("authentication.service.decode_token", return_value={"sid": str(jwt_session.uuid)}):
+    with patch(
+        "authentication.service.adecode_token", new_callable=AsyncMock, return_value={"sid": str(jwt_session.uuid)}
+    ):
         result = await AuthenticationService.get_user_by_token("t")
     assert result == user
 
@@ -142,8 +144,8 @@ async def test_create_tokens_for_device_code_new_session_returns_tokens(
     user: User, partner: Partner, device_code_session: DeviceCodeSession
 ) -> None:
     with patch("authentication.service.config", MagicMock(MAX_ACTIVE_SESSIONS_PER_USER=None)):
-        with patch("authentication.service.generate_access_token", return_value="at"):
-            with patch("authentication.service.generate_refresh_token", return_value="rt"):
+        with patch("authentication.service.agenerate_access_token", new_callable=AsyncMock, return_value="at"):
+            with patch("authentication.service.agenerate_refresh_token", new_callable=AsyncMock, return_value="rt"):
                 with patch(
                     "authentication.service._get_subscription_expiration_date",
                     new_callable=AsyncMock,
@@ -172,8 +174,8 @@ async def test_create_tokens_for_user_inactive_raises(user: User) -> None:
 @pytest.mark.asyncio
 async def test_create_tokens_for_user_returns_tokens(user: User) -> None:
     with patch("authentication.service.config", MagicMock(MAX_ACTIVE_SESSIONS_PER_USER=None)):
-        with patch("authentication.service.generate_access_token", return_value="at"):
-            with patch("authentication.service.generate_refresh_token", return_value="rt"):
+        with patch("authentication.service.agenerate_access_token", new_callable=AsyncMock, return_value="at"):
+            with patch("authentication.service.agenerate_refresh_token", new_callable=AsyncMock, return_value="rt"):
                 with patch(
                     "authentication.service._get_subscription_expiration_date",
                     new_callable=AsyncMock,
@@ -188,7 +190,11 @@ async def test_create_tokens_for_user_returns_tokens(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_inactive_raises(user: User, jwt_session: JWTSession) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "r", "sid": str(jwt_session.uuid)}):
+    with patch(
+        "authentication.service.adecode_token",
+        new_callable=AsyncMock,
+        return_value={"k": "r", "sid": str(jwt_session.uuid)},
+    ):
         user.is_active = False
         await user.asave()
         with pytest.raises(UserNotActiveException):
@@ -198,7 +204,11 @@ async def test_refresh_tokens_for_user_inactive_raises(user: User, jwt_session: 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_wrong_k_raises(user: User, jwt_session: JWTSession) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "a", "sid": str(jwt_session.uuid)}):
+    with patch(
+        "authentication.service.adecode_token",
+        new_callable=AsyncMock,
+        return_value={"k": "a", "sid": str(jwt_session.uuid)},
+    ):
         with pytest.raises(JWTTokenIsNotValid):
             await AuthenticationService.refresh_tokens_for_user(user, "rt")
 
@@ -206,7 +216,7 @@ async def test_refresh_tokens_for_user_wrong_k_raises(user: User, jwt_session: J
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_missing_sid_raises(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "r"}):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, return_value={"k": "r"}):
         with pytest.raises(JWTTokenIsNotValid):
             await AuthenticationService.refresh_tokens_for_user(user, "rt")
 
@@ -214,7 +224,9 @@ async def test_refresh_tokens_for_user_missing_sid_raises(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_invalid_sid_uuid_raises(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "r", "sid": "not-a-uuid"}):
+    with patch(
+        "authentication.service.adecode_token", new_callable=AsyncMock, return_value={"k": "r", "sid": "not-a-uuid"}
+    ):
         with pytest.raises(JWTTokenIsNotValid):
             await AuthenticationService.refresh_tokens_for_user(user, "rt")
 
@@ -222,7 +234,9 @@ async def test_refresh_tokens_for_user_invalid_sid_uuid_raises(user: User) -> No
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_session_not_found_raises(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "r", "sid": str(uuid.uuid4())}):
+    with patch(
+        "authentication.service.adecode_token", new_callable=AsyncMock, return_value={"k": "r", "sid": str(uuid.uuid4())}
+    ):
         with pytest.raises(JWTTokenIsNotValid):
             await AuthenticationService.refresh_tokens_for_user(user, "rt")
 
@@ -231,7 +245,11 @@ async def test_refresh_tokens_for_user_session_not_found_raises(user: User) -> N
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_wrong_user_raises(user: User, jwt_session: JWTSession) -> None:
     other_user = await User.objects.acreate_user(email=f"other-{user.id}@example.com", password="x", is_active=True)
-    with patch("authentication.service.decode_token", return_value={"k": "r", "sid": str(jwt_session.uuid)}):
+    with patch(
+        "authentication.service.adecode_token",
+        new_callable=AsyncMock,
+        return_value={"k": "r", "sid": str(jwt_session.uuid)},
+    ):
         with pytest.raises(JWTTokenIsNotValid):
             await AuthenticationService.refresh_tokens_for_user(other_user, "rt")
 
@@ -240,9 +258,13 @@ async def test_refresh_tokens_for_user_wrong_user_raises(user: User, jwt_session
 @pytest.mark.asyncio
 async def test_refresh_tokens_for_user_success(user: User, jwt_session: JWTSession) -> None:
     with patch("authentication.service.config", MagicMock(MAX_ACTIVE_SESSIONS_PER_USER=None)):
-        with patch("authentication.service.decode_token", return_value={"k": "r", "sid": str(jwt_session.uuid)}):
-            with patch("authentication.service.generate_access_token", return_value="at"):
-                with patch("authentication.service.generate_refresh_token", return_value="rt"):
+        with patch(
+            "authentication.service.adecode_token",
+            new_callable=AsyncMock,
+            return_value={"k": "r", "sid": str(jwt_session.uuid)},
+        ):
+            with patch("authentication.service.agenerate_access_token", new_callable=AsyncMock, return_value="at"):
+                with patch("authentication.service.agenerate_refresh_token", new_callable=AsyncMock, return_value="rt"):
                     with patch(
                         "authentication.service._get_subscription_expiration_date",
                         new_callable=AsyncMock,
@@ -256,7 +278,7 @@ async def test_refresh_tokens_for_user_success(user: User, jwt_session: JWTSessi
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_revoke_token_invalid_returns(user: User) -> None:
-    with patch("authentication.service.decode_token", side_effect=JWTTokenIsNotValid()):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, side_effect=JWTTokenIsNotValid()):
         await AuthenticationService.revoke_token("bad")
     assert await JWTSession.objects.filter(user=user).acount() >= 0
 
@@ -264,7 +286,7 @@ async def test_revoke_token_invalid_returns(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_revoke_token_no_sid_returns(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "a"}, verify_exp=False):
+    with patch("authentication.service.adecode_token", new_callable=AsyncMock, return_value={"k": "a"}, verify_exp=False):
         await AuthenticationService.revoke_token("t")
     assert await JWTSession.objects.filter(user=user).acount() >= 0
 
@@ -272,7 +294,12 @@ async def test_revoke_token_no_sid_returns(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_revoke_token_invalid_sid_uuid_returns(user: User) -> None:
-    with patch("authentication.service.decode_token", return_value={"k": "a", "sid": "not-uuid"}, verify_exp=False):
+    with patch(
+        "authentication.service.adecode_token",
+        new_callable=AsyncMock,
+        return_value={"k": "a", "sid": "not-uuid"},
+        verify_exp=False,
+    ):
         await AuthenticationService.revoke_token("t")
     assert await JWTSession.objects.filter(user=user).acount() >= 0
 
@@ -280,7 +307,12 @@ async def test_revoke_token_invalid_sid_uuid_returns(user: User) -> None:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.asyncio
 async def test_revoke_token_deletes_session(user: User, jwt_session: JWTSession) -> None:
-    with patch("authentication.service.decode_token", return_value={"sid": str(jwt_session.uuid)}, verify_exp=False):
+    with patch(
+        "authentication.service.adecode_token",
+        new_callable=AsyncMock,
+        return_value={"sid": str(jwt_session.uuid)},
+        verify_exp=False,
+    ):
         await AuthenticationService.revoke_token("t")
     exists = await JWTSession.objects.filter(uuid=jwt_session.uuid).aexists()
     assert not exists

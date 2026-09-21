@@ -8,7 +8,7 @@ from utils.datasets import BaseDataset, BaseDatasetAdmin
 
 
 class UserCredentialDatasetAdmin(BaseDatasetAdmin):
-    search_fields: ClassVar[list[str]] = ["kind", "phonenumbercredential__msisdn"]
+    search_fields: ClassVar[list[str]] = ["kind", "phonenumberusercredential__msisdn"]
     list_display: ClassVar[list[str]] = ["id", "kind", "value"]
     list_display_links: ClassVar[list[str]] = ["id", "kind"]
 

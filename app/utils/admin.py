@@ -144,7 +144,7 @@ class BaseChildPolymorphicAdmin(ChangeListMixin, BaseAdmin, PolymorphicChildMode
 
 
 class PartnerAdminMixin:
-    @action(description="Regenerate All API Keys", icon="vpn_key")  # ty: ignore[call-non-callable]
+    @action(description="Regenerate All API Keys", icon="vpn_key")
     def regenerate_all_api_keys(self, request: HttpRequest) -> HttpResponseRedirect:
         partners = self.model.objects.all()
         count = 0
@@ -158,7 +158,7 @@ class PartnerAdminMixin:
 
         return redirect(reverse(f"admin:{opts.app_label}_{opts.model_name}_changelist"))
 
-    @action(description="Regenerate API Key", icon="vpn_key")  # ty: ignore[call-non-callable]
+    @action(description="Regenerate API Key", icon="vpn_key")
     def regenerate_api_key(self, request: HttpRequest, object_id: int) -> HttpResponseRedirect:
         partner = self.model.objects.get(pk=object_id)
         new_key = partner.regenerate_api_key()

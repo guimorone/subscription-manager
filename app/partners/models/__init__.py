@@ -4,6 +4,7 @@ from partners.google_play_store.models import GooglePlayStorePartner, GooglePlay
 from partners.internal.models import InternalPartner
 from partners.minu.models import MinuPartner
 from partners.models.partner import Partner, PartnerCode
+from partners.models.webhook_event import WebhookEvent, WebhookEventStatus
 from partners.playhub.models import PlayhubPartner
 from partners.roku.models import RokuPartner, RokuPartnerChannelApiKeys
 from partners.samsung_galaxy_store.models import SamsungGalaxyStorePartner
@@ -30,5 +31,7 @@ __all__ = [
     "StripePartner",
     "VindiPartner",
     "VizioPartner",
+    "WebhookEvent",
+    "WebhookEventStatus",
     "WisterPartner",
 ]

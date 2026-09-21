@@ -11,7 +11,15 @@ class RokuPartnerChannelApiKeys(BaseModel):
         RokuPartner, null=True, on_delete=models.CASCADE, related_name="channels", verbose_name="Roku Partner"
     )
     channel_id = models.CharField(max_length=255, unique=True, verbose_name="Channel ID")
-    api_key = EncryptedTextField(verbose_name="API Key")
+    api_key = EncryptedTextField(
+        verbose_name="API Key", help_text="Outbound credential sent when calling the partner for this channel."
+    )
+    remote_config = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Remote Configuration",
+        help_text="Served verbatim to the device by the channel configuration endpoint.",
+    )
 
     class Meta:
         verbose_name = f"{PartnerCode.ROKU.label} Channel"

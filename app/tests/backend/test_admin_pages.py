@@ -19,6 +19,11 @@ ADMIN_VIEWS = [
     "admin:coupons_couponcampaing_changelist",
     "admin:territories_region_changelist",
     "admin:authentication_jwtsession_changelist",
+    "admin:users_usercredential_changelist",
+    "admin:users_stripecustomerusercredential_changelist",
+    "admin:users_partneruseridcredential_changelist",
+    "admin:partners_webhookevent_changelist",
+    "admin:partners_minutransaction_changelist",
 ]
 
 

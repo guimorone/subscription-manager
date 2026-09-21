@@ -23,6 +23,7 @@ from unfold.contrib.constance.settings import UNFOLD_CONSTANCE_ADDITIONAL_FIELDS
 from utils.choices import JWT_ALGORITHM_CHOICES, PARTNER_CODE_CHOICES
 from utils.config import BASE_DIR, Environment, config
 from utils.cors import ConstanceAllowedOrigins
+from utils.log import redact_sensitive
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
@@ -103,8 +104,12 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_structlog.middlewares.RequestMiddleware",
+    "api.middleware.RequestIdMiddleware",
+    "api.middleware.ViewerCountryMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
 ]
+
+NINJA_NUM_PROXIES = 1
 
 ROOT_URLCONF = "backend.urls"
 
@@ -255,13 +260,20 @@ APP_LOGGERS = (
     "users",
     "utils",
 )
+SERVER_LOGGERS = (
+    "uvicorn",
+    "uvicorn.error",
+    "celery",
+    "celery.app.trace",
+)
 NOISY_LOGGERS = (
     "faker",
     "asyncio",
     "concurrent.futures",
     "h11",
     "httpcore",
-    "httpx",
+    "httpx2",
+    "httpcore2",
     "redis",
     "urllib3",
     "uvicorn.access",
@@ -278,6 +290,7 @@ SHARED_PROCESSORS = [
     structlog.processors.format_exc_info,
     structlog.processors.UnicodeDecoder(),
     _TIMESTAMPER,
+    redact_sensitive,
 ]
 
 LOGGING = {
@@ -306,6 +319,7 @@ LOGGING = {
     "loggers": {
         "django_structlog": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
         **{name: {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False} for name in APP_LOGGERS},
+        **{name: {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False} for name in SERVER_LOGGERS},
         "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         **{name: {"handlers": ["console"], "level": "WARNING", "propagate": False} for name in NOISY_LOGGERS},
@@ -322,6 +336,7 @@ if config.environment.is_local:
             structlog.dev.set_exc_info,
             structlog.processors.format_exc_info,
             _TIMESTAMPER,
+            redact_sensitive,
             structlog.dev.ConsoleRenderer(colors=True),
         ],
         wrapper_class=structlog.make_filtering_bound_logger(getattr(logging, LOG_LEVEL, logging.INFO)),
@@ -351,7 +366,7 @@ UNFOLD = {
     "SITE_SUBHEADER": f"Manage subscriptions and users (v{config.version})",
     "SITE_DROPDOWN": [{"icon": "home", "title": "Home", "link": reverse_lazy("admin:index")}],
     "SITE_SYMBOL": "subscriptions",
-    "SITE_URL": "/api/docs",
+    "SITE_URL": "/api/v1/docs",
     "DASHBOARD_CALLBACK": "backend.dashboard.dashboard_callback",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
@@ -643,6 +658,8 @@ CONSTANCE_CONFIG = OrderedDict(
             "JWT Refresh Token Expiry in Minutes (blank uses the environment value)",
             "nullable_positive_integer",
         ),
+        "SOCIAL_GOOGLE_CLIENT_IDS": ("", "Accepted Google client IDs (one per line)", "origin_list"),
+        "SOCIAL_APPLE_CLIENT_IDS": ("", "Accepted Apple client IDs (one per line)", "origin_list"),
     }
 )
 CONSTANCE_CONFIG_FIELDSETS = {
@@ -662,6 +679,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
     },
     "Invoices": {"fields": ("SEND_INVOICES_VIA_ERP", "SUBSCRIPTION_KINDS_TO_SEND_INVOICE"), "collapse": True},
     "Messages": {"fields": ("SEND_MESSAGES_VIA_WEBHOOK",), "collapse": True},
+    "Social Login": {"fields": ("SOCIAL_GOOGLE_CLIENT_IDS", "SOCIAL_APPLE_CLIENT_IDS"), "collapse": True},
 }
 
 # Django Money

@@ -1,0 +1,7 @@
+app/.venv/
+app/staticfiles/
+app/.ruff_cache/
+app/.pytest_cache/
+app/uv.lock
+**/migrations/
+node_modules/

@@ -24,5 +24,5 @@ class UserAdmin(BaseUserAdmin, BaseAdmin):
     change_form_datasets: ClassVar[list[type]] = [UserCredentialDataset, SubscriptionDataset]
     search_fields = (*BaseUserAdmin.search_fields, "username", "email")
     list_filter = (*BaseUserAdmin.list_filter, EmailFilter, PhoneNumberFilter)
-    list_display = ("id", *BaseUserAdmin.list_display, "is_active")
+    list_display = ("id", "username", "email", "first_name", "last_name", "is_staff", "is_active")
     readonly_fields = (*BaseAdmin.readonly_fields, "last_login", "date_joined")

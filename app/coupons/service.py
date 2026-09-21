@@ -8,6 +8,7 @@ from coupons.exceptions import (
     CouponNotInternalCampaignError,
     CouponNotMinuCampaignError,
     CouponNotStripeCampaignError,
+    CouponRegionMismatchError,
     MinuCouponRequiresParamsError,
     StripeCouponCampaignMissingPriceIdError,
     StripeCouponRequiresParamsError,
@@ -22,7 +23,10 @@ from subscriptions.models import (
     Subscription,
     SubscriptionStatus,
 )
+from territories.models import Region
+from territories.service import TerritoryService
 from users.models import User
+from utils.exceptions import MissingViewerCountry
 
 
 class CouponService:
@@ -39,11 +43,7 @@ class CouponService:
 
     @staticmethod
     async def redeem_internal_coupon(user: User, code: str, country: str, zip_code: str = "") -> InternalSubscription:
-        coupon = await CouponService.get_coupon_by_code(code)
-        if coupon is None:
-            raise CouponNotFoundError()
-        if not coupon.can_redeem:
-            raise CouponCannotBeRedeemedError()
+        coupon = await CouponService.get_redeemable_coupon(code, country)
         if coupon.campaing.partner.code != PartnerCode.INTERNAL:
             raise CouponNotInternalCampaignError()
 
@@ -57,11 +57,7 @@ class CouponService:
     async def redeem_minu_coupon(
         user: User, code: str, country: str, zip_code: str, minu_user_identity: str, minu_product_id: str
     ) -> MinuSubscription:
-        coupon = await CouponService.get_coupon_by_code(code)
-        if coupon is None:
-            raise CouponNotFoundError()
-        if not coupon.can_redeem:
-            raise CouponCannotBeRedeemedError()
+        coupon = await CouponService.get_redeemable_coupon(code, country)
         if coupon.campaing.partner.code != PartnerCode.MINU:
             raise CouponNotMinuCampaignError()
         if not minu_user_identity or not minu_product_id:
@@ -83,11 +79,7 @@ class CouponService:
     async def redeem_stripe_coupon(
         user: User, code: str, country: str, zip_code: str, stripe_subscription_id: str, stripe_subscription_status: str
     ) -> StripeSubscription:
-        coupon = await CouponService.get_coupon_by_code(code)
-        if coupon is None:
-            raise CouponNotFoundError()
-        if not coupon.can_redeem:
-            raise CouponCannotBeRedeemedError()
+        coupon = await CouponService.get_redeemable_coupon(code, country)
         if coupon.campaing.partner.code != PartnerCode.STRIPE:
             raise CouponNotStripeCampaignError()
         if not stripe_subscription_id or not stripe_subscription_status:
@@ -133,3 +125,30 @@ class CouponService:
         await coupon.asave()
 
         return redemption
+
+    @staticmethod
+    async def assert_country_allowed(campaing: CouponCampaing, country: str) -> None:
+        """Region membership is include-only, and a campaign with no region is open to every country."""
+        if not country:
+            raise MissingViewerCountry()
+
+        region_id = campaing.region_id
+        if region_id is None:
+            return
+
+        region = await Region.objects.aget(pk=region_id)
+        if country.upper() not in await TerritoryService.get_countries_in_region(region.code):
+            raise CouponRegionMismatchError()
+
+    @staticmethod
+    async def get_redeemable_coupon(code: str, country: str) -> CouponCode:
+        """Resolve a coupon and apply every gate redemption applies, so a check cannot disagree with a redeem."""
+        coupon = await CouponService.get_coupon_by_code(code)
+        if coupon is None:
+            raise CouponNotFoundError()
+
+        await CouponService.assert_country_allowed(coupon.campaing, country)
+        if not coupon.can_redeem:
+            raise CouponCannotBeRedeemedError()
+
+        return coupon

@@ -1,3 +1,6 @@
+from datetime import timedelta
+from typing import Final
+
 import structlog
 from celery import shared_task
 from django.db.models import Max
@@ -7,17 +10,24 @@ from subscriptions.models import Subscription, SubscriptionStatus
 
 logger = structlog.get_logger(__name__)
 
+EXPIRY_LAG: Final[timedelta] = timedelta(hours=24)
+DUNNING_STATUSES: Final[tuple[str, ...]] = (SubscriptionStatus.GRACE_PERIOD, SubscriptionStatus.RETRY_PERIOD)
+
 
 @shared_task(name="subscriptions.expire_ended_subscriptions")
 def expire_ended_subscriptions() -> int:
     """
-    Expire active subscriptions whose most recent period has already ended.
+    Expire active subscriptions whose most recent period ended more than the lag ago.
+
+    Subscriptions in a dunning status are left alone: the partner is still retrying the charge and
+    owns the outcome. The lag absorbs a partner renewal that lands slightly after the period ends.
     """
-    now = timezone.now()
+    cutoff = timezone.now() - EXPIRY_LAG
     expired = (
         Subscription.objects.filter(status__in=SubscriptionStatus.get_active_statuses())
+        .exclude(status__in=DUNNING_STATUSES)
         .annotate(latest_period_ends_at=Max("periods__ends_at"))
-        .filter(latest_period_ends_at__lt=now)
+        .filter(latest_period_ends_at__lt=cutoff)
     )
 
     count = 0

@@ -1,4 +1,7 @@
-from partners.admin import partner
+from partners.admin import (
+    partner,
+    webhook_event as _webhook_event_admin,  # noqa: F401
+)
 from partners.apple_app_store.admin import config as _apple_app_store_admin  # noqa: F401
 from partners.digible.admin import config as _digible_admin  # noqa: F401
 from partners.google_play_store.admin import config as _google_play_store_admin  # noqa: F401

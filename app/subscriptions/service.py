@@ -3,6 +3,7 @@ from typing import cast
 from uuid import UUID
 
 import structlog
+from asgiref.sync import sync_to_async
 from constance import config
 from django.db.models import Q
 from django.utils import timezone
@@ -11,7 +12,7 @@ from djmoney.money import Money
 from subscriptions.models import Subscription, SubscriptionPeriod, SubscriptionStatus
 from subscriptions.schemas import PeriodData, SubscriptionData, SubscriptionStatusResponse
 from users.models import User
-from utils.exceptions import ActiveSubscriptionsLimitReached
+from utils.exceptions import ActiveSubscriptionsLimitReached, AlreadySubscribed
 
 logger = structlog.get_logger(__name__)
 
@@ -48,25 +49,33 @@ class SubscriptionService[SubscriptionType: Subscription]:
     @classmethod
     async def get_user_subscription_by_uuid(cls, user: User, uuid: UUID) -> SubscriptionType | None:
         try:
-            return await cls.model.objects.aget(uuid=uuid, user=user)
+            return await cls.model.objects.select_related("partner").aget(uuid=uuid, user=user)
         except cls.model.DoesNotExist:
             return None
 
     @classmethod
     async def get_subscription_by_id(cls, subscription_id: int) -> SubscriptionType | None:
         try:
-            return await cls.model.objects.aget(id=subscription_id)
+            return await cls.model.objects.select_related("partner").aget(id=subscription_id)
         except cls.model.DoesNotExist:
             return None
 
     @staticmethod
+    async def assert_not_subscribed(user: User | int) -> None:
+        """Queries the base service on purpose: a subclass sees only its own rows and would miss a rival partner's."""
+        if await SubscriptionService.get_active_subscriptions_for_user(user):
+            raise AlreadySubscribed()
+
+    @staticmethod
     async def check_subscription_limits(user: User | int) -> None:
-        if config.MAX_ACTIVE_SUBSCRIPTIONS_PER_USER is None:
+        """The Constance read is offloaded because a cold cache resolves it from the database."""
+        limit = await sync_to_async(lambda: config.MAX_ACTIVE_SUBSCRIPTIONS_PER_USER)()
+        if limit is None:
             return
 
         active_subscriptions = await SubscriptionService.get_active_subscriptions_for_user(user)
 
-        if len(active_subscriptions) >= config.MAX_ACTIVE_SUBSCRIPTIONS_PER_USER:
+        if len(active_subscriptions) >= limit:
             raise ActiveSubscriptionsLimitReached()
 
     @classmethod
