@@ -33,11 +33,11 @@ repos:
           - .[all]
   - repo: local
     hooks:
-      # - id: prettier
-      #   name: prettier
-      #   entry: bunx --bun prettier@3 --write
-      #   language: system
-      #   types_or: [markdown, json, yaml]
+      - id: prettier
+        name: prettier
+        entry: bun x prettier@3 --write
+        language: system
+        types_or: [markdown, json, yaml]
       - id: ty-check
         name: ty
         entry: uv run --project app --no-sync ty check --project app
